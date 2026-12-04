@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f8f3e6">
+    <meta name="description" content="Choose your fillings, roll, and slice your own 김밥 in a little browser game.">
+    <title>김밥 Kitchen</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --paper: #f8f3e6;
+            --card: #fffbf2;
+            --ink: #20382c;
+            --muted: #526055;
+            --green: #234b37;
+            --border: #ded6c3;
+            --red: #a13c2d;
+            --peach: #f5e2d5;
+            --sans: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+            --serif: Georgia, "Times New Roman", serif;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            color: var(--ink);
+            background: var(--paper);
+            font: 1rem/1.5 var(--sans);
+        }
+
+        h1, h2, p { margin: 0; }
+        button, a { -webkit-tap-highlight-color: transparent; }
+        button { font: inherit; }
+        button:not(:disabled) { cursor: pointer; }
+
+        a:focus-visible, button:focus-visible {
+            outline: 3px solid var(--red);
+            outline-offset: 4px;
+        }
+
+        .wrap {
+            width: min(100% - 3rem, 72rem);
+            margin-inline: auto;
+        }
+
+        .topbar { border-bottom: 1px solid var(--border); }
+
+        .topbar-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            min-height: 4rem;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: .6rem;
+            font-weight: 750;
+        }
+
+        .brand span {
+            display: grid;
+            place-items: center;
+            width: 2rem;
+            height: 2rem;
+            border-radius: 50%;
+            background: var(--red);
+            color: white;
+            font-size: .78rem;
+        }
+
+        .home, .reset {
+            color: var(--green);
+            font-size: .9rem;
+            font-weight: 700;
+            text-underline-offset: .22em;
+        }
+
+        .intro {
+            padding-block: clamp(1.65rem, 4vw, 3rem) clamp(1.4rem, 3vw, 2.4rem);
+        }
+
+        h1 {
+            font: 700 clamp(3rem, 8vw, 6rem)/.99 var(--serif);
+            letter-spacing: -.065em;
+        }
+
+        h1 span {
+            margin-right: .05em;
+            color: var(--red);
+            font-family: var(--sans);
+            font-size: .82em;
+            letter-spacing: -.11em;
+        }
+
+        .intro p {
+            margin-top: .75rem;
+            color: var(--muted);
+        }
+
+        .game {
+            display: grid;
+            grid-template-columns: minmax(0, 1.65fr) minmax(18rem, 1fr);
+            align-items: start;
+            gap: clamp(1rem, 2.1vw, 1.6rem);
+            padding-bottom: 3rem;
+        }
+
+        .panel {
+            min-width: 0;
+            border: 1px solid var(--border);
+            border-radius: 1.25rem;
+            background: var(--card);
+            box-shadow: 0 4px 0 #5039190b;
+        }
+
+        .station { overflow: hidden; }
+
+        .steps {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: .35rem;
+            margin: 0;
+            padding: .7rem;
+            list-style: none;
+        }
+
+        .steps li {
+            padding: .42rem .55rem;
+            border-radius: .55rem;
+            background: #f0eadc;
+            color: #575e50;
+            text-align: center;
+            font-size: .88rem;
+            font-weight: 700;
+        }
+
+        .steps li[aria-current="step"] {
+            background: var(--green);
+            color: white;
+        }
+
+        .steps li[data-done="true"] {
+            background: #e3ebdb;
+            color: var(--green);
+        }
+
+        .countertop {
+            position: relative;
+            display: grid;
+            place-items: center;
+            background-color: #ecd4a1;
+            background-image: conic-gradient(#f4dfaf 25%, transparent 0 50%, #f4dfaf 0 75%, transparent 0);
+            background-size: 2rem 2rem;
+            border-block: 1px solid #dda96d;
+        }
+
+        .work-surface {
+            position: relative;
+            width: 100%;
+            max-width: 44rem;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+        }
+
+        .work-surface[data-drop]::after {
+            position: absolute;
+            inset: 25.75% 23.43% 32.25%;
+            border: 3px dashed white;
+            border-radius: .65rem;
+            content: "";
+            pointer-events: none;
+        }
+
+        .work-surface[data-drop="over"]::after {
+            border-color: var(--green);
+            background: #acd28a36;
+        }
+
+        .knife {
+            position: absolute;
+            left: var(--knife-x, 30%);
+            top: var(--knife-y, 20%);
+            width: clamp(2.75rem, 9%, 4.35rem);
+            height: clamp(3.9rem, 27%, 6.75rem);
+            padding: 0;
+            transform: translate(-50%, -50%);
+            border: 0;
+            border-radius: .6rem;
+            background: transparent;
+            touch-action: none;
+            user-select: none;
+        }
+
+        .mat-grip {
+            position: absolute;
+            inset-inline: 12%;
+            top: var(--mat-edge, 80%);
+            min-height: 2.75rem;
+            padding: 0;
+            transform: translateY(-50%);
+            border: 0;
+            border-radius: .6rem;
+            background: transparent;
+            color: white;
+            font-size: .85rem;
+            font-weight: 750;
+            touch-action: none;
+            user-select: none;
+        }
+
+        .mat-grip span {
+            display: inline-block;
+            padding: .32rem .62rem;
+            border-radius: 1rem;
+            background: var(--green);
+            box-shadow: 0 2px 4px #39291955;
+        }
+
+        .mat-grip[data-dragging] span { opacity: 0; }
+
+        .mat-grip:not(:disabled), .knife:not(:disabled), .ingredient:not(:disabled) { cursor: grab; }
+
+        .mat-grip[data-dragging], .knife[data-dragging], .ingredient[data-dragging] { cursor: grabbing; }
+
+        .knife::before, .knife::after {
+            position: absolute;
+            left: 50%;
+            border: 1px solid #31291f88;
+            content: "";
+        }
+
+        .knife::before {
+            top: 36%;
+            width: 43%;
+            height: 59%;
+            transform: translateX(-17%);
+            border-radius: .2rem .25rem 90% .15rem;
+            background: linear-gradient(90deg, #778a88, #e7efec 35%, #c4d6d4 78%, white);
+            box-shadow: 2px 2px 3px #3b332a44;
+        }
+
+        .knife::after {
+            top: 5%;
+            width: 27%;
+            height: 38%;
+            transform: translateX(-50%);
+            border-radius: .4rem .4rem .18rem .18rem;
+            background:
+                radial-gradient(circle at 50% 27%, #dbc396 0 10%, transparent 13%),
+                radial-gradient(circle at 50% 69%, #dbc396 0 10%, transparent 13%),
+                linear-gradient(90deg, #402c21, #835b3e 50%, #483026);
+        }
+
+        .filling-ghost {
+            position: fixed;
+            z-index: 2;
+            padding: .55rem .75rem;
+            transform: translate(-50%, calc(-100% - 1rem));
+            border: 1px solid var(--green);
+            border-radius: .6rem;
+            background: var(--card);
+            color: var(--ink);
+            box-shadow: 0 .25rem .75rem #34241633;
+            font-size: .88rem;
+            font-weight: 750;
+            pointer-events: none;
+        }
+
+        .filling-ghost::before {
+            display: inline-block;
+            width: 1em;
+            height: .65em;
+            margin-right: .45em;
+            border-radius: .2em;
+            background: var(--filling);
+            content: "";
+        }
+
+        .station-foot, .pantry {
+            padding: clamp(1rem, 2.5vw, 1.45rem);
+        }
+
+        .station-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: .85rem 1.25rem;
+        }
+
+        .status {
+            flex: 1 1 14rem;
+            color: var(--muted);
+            font-size: .94rem;
+            font-weight: 550;
+        }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: .75rem;
+        }
+
+        .reset {
+            min-height: 2.75rem;
+            padding: .35rem .2rem;
+            border: 0;
+            background: transparent;
+            text-decoration: underline;
+        }
+
+        .advance {
+            min-height: 2.75rem;
+            padding: .55rem .95rem;
+            border: 1px solid transparent;
+            border-radius: .65rem;
+            background: var(--red);
+            color: white;
+            font-weight: 750;
+        }
+
+        .advance:hover:not(:disabled) { background: #813026; }
+
+        .advance:disabled {
+            background: #eee4d6;
+            color: #685749;
+        }
+
+        .pantry-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: .35rem .75rem;
+        }
+
+        h2 {
+            font: 700 clamp(1.55rem, 3vw, 2rem)/1.16 var(--serif);
+            letter-spacing: -.04em;
+        }
+
+        .count {
+            padding: .24rem .56rem;
+            border-radius: .4rem;
+            background: var(--peach);
+            color: #743427;
+            font-size: .85rem;
+            font-weight: 750;
+        }
+
+        .hint {
+            margin: .38rem 0 .9rem;
+            color: var(--muted);
+            font-size: .92rem;
+        }
+
+        .ingredients {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: .65rem;
+        }
+
+        .ingredient {
+            display: grid;
+            justify-items: start;
+            align-content: space-between;
+            position: relative;
+            min-height: 5.4rem;
+            padding: .65rem;
+            border: 1px solid var(--border);
+            border-radius: .65rem;
+            background: #faf5e9;
+            color: var(--ink);
+            text-align: left;
+            line-height: 1.2;
+            font-size: .88rem;
+            font-weight: 750;
+            touch-action: none;
+            user-select: none;
+            transition: background-color 140ms ease, border-color 140ms ease;
+        }
+
+        .ingredient:not(:disabled):hover { border-color: var(--green); }
+
+        .ingredient[aria-pressed="true"] {
+            border-color: #57836a;
+            background: #e9efdf;
+        }
+
+        .ingredient[aria-pressed="true"]::after {
+            position: absolute;
+            top: .55rem;
+            right: .55rem;
+            display: grid;
+            place-items: center;
+            width: 1.2rem;
+            height: 1.2rem;
+            border-radius: 50%;
+            background: var(--green);
+            color: white;
+            content: "✓";
+            font-size: .75rem;
+        }
+
+        .ingredient:disabled:not([aria-pressed="true"]) { opacity: .62; }
+
+        .swatch {
+            position: relative;
+            width: 2.1rem;
+            height: .6rem;
+            margin: .45rem 0 .55rem .12rem;
+            transform: rotate(-13deg);
+        }
+
+        .swatch, .swatch::before, .swatch::after {
+            border-radius: .25rem;
+            background: var(--filling);
+            box-shadow: inset 0 -2px #35200b24;
+        }
+
+        .swatch::before, .swatch::after {
+            position: absolute;
+            content: "";
+            width: 90%;
+            height: 85%;
+        }
+
+        .swatch::before { top: -.34rem; left: .3rem; }
+        .swatch::after { top: .38rem; left: .16rem; }
+
+        @media (max-width: 49rem) {
+            .game { grid-template-columns: 1fr; }
+            .ingredients { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        }
+
+        @media (max-width: 31rem) {
+            .wrap { width: calc(100% - 1.5rem); }
+            .status { flex-basis: 100%; }
+            .actions { justify-content: space-between; width: 100%; }
+        }
+
+        @media (max-width: 22rem) {
+            .ingredients { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .ingredient { transition: none; }
+        }
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div class="wrap topbar-inner">
+            <div class="brand"><span lang="ko">김</span> 김밥 Kitchen</div>
+            <a class="home" href="korea.html">Back to Korea</a>
+        </div>
+    </header>
+
+    <main class="wrap">
+        <div class="intro">
+            <h1><span lang="ko">김밥</span> Kitchen</h1>
+            <p>Build your own gimbap roll, then slice it into bite-sized pieces.</p>
+        </div>
+
+        <div class="game">
+            <section class="panel station" aria-label="Rolling station">
+                <ol class="steps" aria-label="Cooking steps">
+                    <li aria-current="step">Fill and Roll</li>
+                    <li>Slice</li>
+                </ol>
+                <div class="countertop">
+                    <div class="work-surface" id="work-surface">
+                        <canvas id="food" width="700" height="400" aria-hidden="true"></canvas>
+                        <button class="mat-grip" id="mat-grip" type="button" aria-label="Drag up to roll with the bamboo mat" aria-describedby="status" hidden><span>Drag up to roll</span></button>
+                        <button class="knife" id="knife" type="button" aria-label="Knife" aria-describedby="status" hidden></button>
+                    </div>
+                </div>
+                <div class="station-foot">
+                    <p id="status" class="status" role="status" aria-atomic="true">Add at least 3 fillings to the rice.</p>
+                    <div class="actions">
+                        <button type="button" class="reset" id="reset">Start over</button>
+                        <button type="button" class="advance" id="advance" disabled>Roll it</button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel pantry" aria-labelledby="fillings-title">
+                <div class="pantry-head">
+                    <h2 id="fillings-title">Fillings</h2>
+                    <span class="count" id="count">0 / 5</span>
+                </div>
+                <p class="hint" id="filling-hint">Drag 3–5 fillings onto the rice. You can also tap to add or remove a filling.</p>
+                <div class="ingredients" id="ingredients"></div>
+                <noscript><p>Enable JavaScript to play.</p></noscript>
+            </section>
+        </div>
+    </main>
+    <div class="filling-ghost" id="filling-ghost" aria-hidden="true" hidden></div>
+
+    <script>
+        const fillings = [
+            { name: "Carrot", color: "#e27636", light: "#f8a05a" },
+            { name: "Spinach", color: "#32734d", light: "#5d9766" },
+            { name: "Pickled radish", color: "#e7b932", light: "#f8d85c" },
+            { name: "Egg", color: "#ebc766", light: "#fbe59a" },
+            { name: "Cucumber", color: "#70a350", light: "#a8c96e" },
+            { name: "Crab stick", color: "#cf554b", light: "#f09b89" }
+        ];
+
+        const minimumFillings = 3;
+        const maximumFillings = 5;
+        const totalPieces = 8;
+        const totalCuts = totalPieces - 1;
+        const rice = { x: 164, y: 103, width: 372, height: 168 };
+        const roll = { x: 137, y: 142, length: 388 };
+        const matEdge = 320;
+        const rollDistance = 180;
+        const knifeRestY = 83;
+        const cutDepth = 220;
+        const selected = new Set();
+        let stage = "fill";
+        let cuts = 0;
+        let ingredientDrag;
+        let draggedButton;
+        let scrollFrame;
+        let matDrag;
+        let matMoved = false;
+        let knifeDrag;
+
+        const ingredientList = document.querySelector("#ingredients");
+        const fillingHint = document.querySelector("#filling-hint");
+        const ghost = document.querySelector("#filling-ghost");
+        const count = document.querySelector("#count");
+        const status = document.querySelector("#status");
+        const advance = document.querySelector("#advance");
+        const workSurface = document.querySelector("#work-surface");
+        const matGrip = document.querySelector("#mat-grip");
+        const knife = document.querySelector("#knife");
+        const steps = [...document.querySelectorAll(".steps li")];
+        const canvas = document.querySelector("#food");
+        const context = canvas.getContext("2d");
+
+        const ingredientButtons = fillings.map((filling) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "ingredient";
+            button.style.setProperty("--filling", filling.color);
+
+            const swatch = document.createElement("span");
+            swatch.className = "swatch";
+            swatch.setAttribute("aria-hidden", "true");
+            button.append(swatch, filling.name);
+            button.addEventListener("click", (event) => {
+                if (event.detail && draggedButton === button) {
+                    draggedButton = undefined;
+                    return;
+                }
+                if (selected.has(filling)) {
+                    selected.delete(filling);
+                } else {
+                    selected.add(filling);
+                }
+                render();
+            });
+            button.addEventListener("pointerdown", (event) => startIngredientDrag(event, button, filling));
+            button.addEventListener("pointermove", moveIngredient);
+            button.addEventListener("pointerup", finishIngredientDrag);
+            button.addEventListener("pointercancel", finishIngredientDrag);
+            button.addEventListener("lostpointercapture", finishIngredientDrag);
+            ingredientList.append(button);
+            return { button, filling };
+        });
+
+        function surfacePoint(clientX, clientY) {
+            const bounds = workSurface.getBoundingClientRect();
+            return {
+                x: (clientX - bounds.left) * canvas.width / bounds.width,
+                y: (clientY - bounds.top) * canvas.height / bounds.height
+            };
+        }
+
+        function overRice(clientX, clientY) {
+            const { x, y } = surfacePoint(clientX, clientY);
+            return x >= rice.x && x <= rice.x + rice.width && y >= rice.y && y <= rice.y + rice.height;
+        }
+
+        function startIngredientDrag(event, button, filling) {
+            if (event.button !== 0 || ingredientDrag || stage !== "fill") return;
+            draggedButton = undefined;
+            ingredientDrag = {
+                id: event.pointerId, button, filling,
+                startX: event.clientX, startY: event.clientY, active: false
+            };
+            button.setPointerCapture(event.pointerId);
+        }
+
+        function moveIngredient(event) {
+            const drag = ingredientDrag;
+            if (!drag || drag.id !== event.pointerId) return;
+            if (!drag.active) {
+                if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 8) return;
+                drag.active = true;
+                draggedButton = drag.button;
+                drag.button.dataset.dragging = "";
+                ghost.textContent = drag.filling.name;
+                ghost.style.setProperty("--filling", drag.filling.color);
+                ghost.hidden = false;
+                scrollFrame = requestAnimationFrame(scrollDuringDrag);
+            }
+            drag.x = event.clientX;
+            drag.y = event.clientY;
+            ghost.style.left = drag.x + "px";
+            ghost.style.top = drag.y + "px";
+            updateDropTarget();
+        }
+
+        function updateDropTarget() {
+            workSurface.dataset.drop = overRice(ingredientDrag.x, ingredientDrag.y) ? "over" : "ready";
+        }
+
+        function scrollDuringDrag() {
+            const { y } = ingredientDrag;
+            const edge = 52;
+            if (y < edge) {
+                window.scrollBy(0, -(edge - y) / 5);
+            } else if (y > window.innerHeight - edge) {
+                window.scrollBy(0, (y - window.innerHeight + edge) / 5);
+            }
+            updateDropTarget();
+            scrollFrame = requestAnimationFrame(scrollDuringDrag);
+        }
+
+        function finishIngredientDrag(event) {
+            const drag = ingredientDrag;
+            if (!drag || drag.id !== event.pointerId) return;
+            ingredientDrag = undefined;
+            if (!drag.active) return;
+            cancelAnimationFrame(scrollFrame);
+            delete drag.button.dataset.dragging;
+            delete workSurface.dataset.drop;
+            ghost.hidden = true;
+
+            if (event.type === "pointerup" && stage === "fill" && overRice(event.clientX, event.clientY)) {
+                if (selected.size < maximumFillings) selected.add(drag.filling);
+                render();
+            } else if (event.type === "pointerup") {
+                status.textContent = "Drop the filling inside the outlined rice area to add it.";
+            }
+        }
+
+        matGrip.addEventListener("pointerdown", (event) => {
+            if (event.button !== 0 || matDrag || ingredientDrag || matGrip.hidden) return;
+            const point = surfacePoint(event.clientX, event.clientY);
+            matMoved = false;
+            matDrag = { id: event.pointerId, start: point, distance: 0 };
+            matGrip.setPointerCapture(event.pointerId);
+        });
+
+        function moveMat(event) {
+            const drag = matDrag;
+            if (!drag || drag.id !== event.pointerId) return;
+            const { x, y } = surfacePoint(event.clientX, event.clientY);
+            const lift = drag.start.y - y;
+            if (Math.hypot(x - drag.start.x, lift) < 9 && !matMoved) return;
+            matMoved = true;
+            drag.distance = Math.max(0, Math.min(lift, rollDistance));
+            matGrip.dataset.dragging = "";
+            matGrip.style.setProperty("--mat-edge", (matEdge - drag.distance) / canvas.height * 100 + "%");
+            drawFood([...selected]);
+        }
+
+        function clearMatDrag() {
+            matDrag = undefined;
+            delete matGrip.dataset.dragging;
+            matGrip.style.removeProperty("--mat-edge");
+        }
+
+        function finishMatDrag(event) {
+            const drag = matDrag;
+            if (!drag || drag.id !== event.pointerId) return;
+            if (event.type === "pointerup") moveMat(event);
+            clearMatDrag();
+
+            if (event.type === "pointerup" && drag.distance >= rollDistance) {
+                rollGimbap();
+            } else {
+                drawFood([...selected]);
+                if (event.type === "pointerup" && matMoved) {
+                    status.textContent = "Pull the mat farther up over the fillings, then release.";
+                }
+            }
+        }
+
+        matGrip.addEventListener("pointermove", moveMat);
+        matGrip.addEventListener("pointerup", finishMatDrag);
+        matGrip.addEventListener("pointercancel", finishMatDrag);
+        matGrip.addEventListener("lostpointercapture", finishMatDrag);
+        matGrip.addEventListener("click", (event) => {
+            if (event.detail === 0 || !matMoved) rollGimbap();
+        });
+
+        function rollGimbap() {
+            if (stage !== "fill" || selected.size < minimumFillings) return;
+            clearMatDrag();
+            stage = "slice";
+            render();
+            knife.focus({ preventScroll: true });
+        }
+
+        function guideX(index = cuts) {
+            return roll.x + roll.length * (index + 1) / totalPieces;
+        }
+
+        function positionKnife(x, y) {
+            knife.style.setProperty("--knife-x", x / canvas.width * 100 + "%");
+            knife.style.setProperty("--knife-y", y / canvas.height * 100 + "%");
+        }
+
+        knife.addEventListener("pointerdown", (event) => {
+            if (event.button !== 0 || knifeDrag || stage !== "slice" || cuts >= totalCuts) return;
+            const { x, y } = surfacePoint(event.clientX, event.clientY);
+            knifeDrag = {
+                id: event.pointerId, offsetX: x - guideX(), offsetY: y - knifeRestY,
+                x: guideX(), y: knifeRestY, crossed: false, moved: false
+            };
+            knife.dataset.dragging = "";
+            knife.setPointerCapture(event.pointerId);
+        });
+
+        function moveKnife(event) {
+            const drag = knifeDrag;
+            if (!drag || drag.id !== event.pointerId) return;
+            const point = surfacePoint(event.clientX, event.clientY);
+            const x = Math.max(26, Math.min(canvas.width - 26, point.x - drag.offsetX));
+            const y = Math.max(42, Math.min(canvas.height - 54, point.y - drag.offsetY));
+            if (Math.hypot(x - guideX(), y - knifeRestY) > 8) drag.moved = true;
+            if (drag.y < cutDepth && y >= cutDepth) {
+                const fraction = (cutDepth - drag.y) / (y - drag.y);
+                const crossingX = drag.x + (x - drag.x) * fraction;
+                drag.crossed ||= Math.abs(crossingX - guideX()) <= 23;
+            }
+            drag.x = x;
+            drag.y = y;
+            positionKnife(x, y);
+        }
+
+        knife.addEventListener("pointermove", moveKnife);
+
+        function finishKnifeDrag(event) {
+            const drag = knifeDrag;
+            if (!drag || drag.id !== event.pointerId) return;
+            if (event.type === "pointerup") moveKnife(event);
+            knifeDrag = undefined;
+            delete knife.dataset.dragging;
+            if (event.type === "pointerup" && drag.crossed) {
+                makeCut();
+            } else {
+                positionKnife(guideX(), knifeRestY);
+                if (event.type === "pointerup" && drag.moved) {
+                    status.textContent = "Slide the knife down through the dashed guide, then release.";
+                }
+            }
+        }
+
+        knife.addEventListener("pointerup", finishKnifeDrag);
+        knife.addEventListener("pointercancel", finishKnifeDrag);
+        knife.addEventListener("lostpointercapture", finishKnifeDrag);
+        knife.addEventListener("click", (event) => {
+            if (event.detail === 0) makeCut();
+        });
+
+        function makeCut() {
+            if (stage !== "slice" || cuts >= totalCuts) return;
+            cuts++;
+            const moveFocus = cuts === totalCuts && document.activeElement === knife;
+            render();
+            if (moveFocus) advance.focus({ preventScroll: true });
+        }
+
+        function resetGame() {
+            selected.clear();
+            stage = "fill";
+            cuts = 0;
+            clearMatDrag();
+            knifeDrag = undefined;
+            delete knife.dataset.dragging;
+            render();
+            ingredientButtons[0].button.focus();
+        }
+
+        document.querySelector("#reset").addEventListener("click", resetGame);
+        advance.addEventListener("click", () => {
+            if (stage === "fill") {
+                rollGimbap();
+            } else if (cuts < totalCuts) {
+                makeCut();
+            } else {
+                resetGame();
+            }
+        });
+
+        function render() {
+            const amount = selected.size;
+            const currentStep = stage === "fill" ? 0 : 1;
+            steps.forEach((step, index) => {
+                if (index === currentStep) {
+                    step.setAttribute("aria-current", "step");
+                } else {
+                    step.removeAttribute("aria-current");
+                }
+                step.dataset.done = index < currentStep || cuts === totalCuts;
+            });
+
+            const selectionFull = amount === maximumFillings;
+            ingredientButtons.forEach(({ button, filling }) => {
+                const isSelected = selected.has(filling);
+                button.setAttribute("aria-pressed", isSelected);
+                button.disabled = stage !== "fill" || (selectionFull && !isSelected);
+            });
+            count.textContent = amount + " / " + maximumFillings;
+            fillingHint.textContent = stage === "fill"
+                ? "Drag 3–5 fillings onto the rice. You can also tap to add or remove a filling."
+                : "Fillings in this roll.";
+
+            let message;
+            let action;
+            if (stage === "fill") {
+                const remaining = minimumFillings - amount;
+                message = amount === 0 ? "Add at least 3 fillings to the rice."
+                    : remaining > 0 ? "Choose " + remaining + " more " + (remaining === 1 ? "filling." : "fillings.")
+                    : "Drag the bottom edge of the bamboo mat up over the fillings, then release.";
+                action = "Roll it";
+            } else if (cuts < totalCuts) {
+                message = cuts === 0 ? "Drag the knife down through the dashed guide."
+                    : cuts + " of " + totalCuts + " cuts made. Slide the knife down the next guide.";
+                action = "Make a cut";
+            } else {
+                message = "맛있게 드세요! All 8 pieces are ready to eat.";
+                action = "Make another roll";
+            }
+
+            status.textContent = message;
+            advance.textContent = action;
+            advance.disabled = stage === "fill" && amount < minimumFillings;
+            matGrip.hidden = stage !== "fill" || amount < minimumFillings;
+            if (matGrip.hidden && matDrag) clearMatDrag();
+            knife.hidden = stage !== "slice" || cuts === totalCuts;
+            if (!knife.hidden) positionKnife(guideX(), knifeRestY);
+            drawFood([...selected]);
+        }
+
+        function roundedRect(x, y, width, height, radius, color) {
+            context.fillStyle = color;
+            context.beginPath();
+            context.roundRect(x, y, width, height, radius);
+            context.fill();
+        }
+
+        function ellipse(x, y, width, height, color, angle = 0) {
+            context.fillStyle = color;
+            context.beginPath();
+            context.ellipse(x, y, width, height, angle, 0, Math.PI * 2);
+            context.fill();
+        }
+
+        function random(seed) {
+            return () => {
+                seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+                return seed / 4294967296;
+            };
+        }
+
+        function drawMat() {
+            roundedRect(77, 60, 546, 289, 22, "#6e491733");
+            roundedRect(82, 51, 536, 288, 19, "#a97141");
+            context.save();
+            context.beginPath();
+            context.roundRect(84, 53, 532, 284, 18);
+            context.clip();
+
+            const grain = random(431);
+            for (let x = 84; x < 616; x += 13) {
+                const tone = Math.floor(194 + grain() * 36);
+                const gradient = context.createLinearGradient(x, 0, x + 12, 0);
+                gradient.addColorStop(0, "rgb(" + tone + ", 151, 91)");
+                gradient.addColorStop(.5, "rgb(" + (tone + 16) + ", 179, 112)");
+                gradient.addColorStop(1, "rgb(" + (tone - 18) + ", 127, 75)");
+                context.fillStyle = gradient;
+                context.fillRect(x, 51, 12, 288);
+                for (let mark = 0; mark < 7; mark++) {
+                    context.fillStyle = "#78451f27";
+                    context.fillRect(x + 2 + grain() * 7, grain() * 285 + 51, 1, 5 + grain() * 22);
+                }
+            }
+
+            for (const y of [78, 113, 277, 312]) {
+                context.fillStyle = "#6d422e9c";
+                context.fillRect(84, y, 532, 2);
+                context.fillStyle = "#f8dfab";
+                for (let x = 84; x < 616; x += 13) {
+                    context.fillRect(x, y - 1, 8, 2);
+                }
+            }
+            context.restore();
+        }
+
+        function drawMatFold(chosen, lift) {
+            const edge = matEdge - lift;
+            const foldHeight = Math.min(43, 15 + lift / 4);
+            const top = edge - foldHeight / 2;
+
+            context.save();
+            context.beginPath();
+            context.rect(0, 0, canvas.width, edge);
+            context.clip();
+            drawMat();
+            drawSheet(chosen);
+            context.restore();
+
+            roundedRect(87, top + 8, 529, foldHeight, 13, "#51361d44");
+            context.save();
+            context.beginPath();
+            context.roundRect(82, top, 536, foldHeight, 13);
+            context.clip();
+            context.save();
+            context.translate(0, top);
+            context.scale(1, foldHeight / 280);
+            context.translate(0, -56);
+            drawMat();
+            context.restore();
+
+            const shade = context.createLinearGradient(0, top, 0, top + foldHeight);
+            shade.addColorStop(0, "#56351770");
+            shade.addColorStop(.35, "#fff1b63d");
+            shade.addColorStop(.62, "#fff1b608");
+            shade.addColorStop(1, "#503016a0");
+            context.fillStyle = shade;
+            context.fillRect(82, top, 536, foldHeight);
+            context.restore();
+        }
+
+        function drawSheet(chosen) {
+            roundedRect(144, 93, 412, 218, 11, "#39291c35");
+            roundedRect(145, 86, 410, 219, 11, "#283d30");
+            const grain = random(78);
+            for (let index = 0; index < 650; index++) {
+                ellipse(151 + grain() * 398, 91 + grain() * 209, 1 + grain() * 3, .55,
+                    index % 2 ? "#74916a57" : "#0f211f90", grain() * 3);
+            }
+            roundedRect(rice.x, rice.y, rice.width, rice.height, 12, "#e5d9bf");
+            for (let index = 0; index < 1240; index++) {
+                ellipse(169 + grain() * 362, 109 + grain() * 155, 2 + grain() * 4, 1.15 + grain(),
+                    index % 4 ? "#fcf6df" : "#cfc5a9", grain() * 3);
+            }
+            chosen.forEach((filling, index) => {
+                const y = 173 - (chosen.length - 1) * 9 + index * 18;
+                roundedRect(179, y + 3, 340, 16, 6, "#3434262d");
+                for (let x = 180; x < 500; x += 42) {
+                    roundedRect(x, y + grain() * 3, 39, 14, 5, filling.color);
+                    roundedRect(x + 3, y + 3, 32, 3, 1, filling.light);
+                }
+            });
+        }
+
+        function drawRoll(x, y, length, chosen, scale = 1) {
+            context.save();
+            context.translate(x, y);
+            context.scale(scale, scale);
+            const gradient = context.createLinearGradient(0, 0, 0, 100);
+            gradient.addColorStop(0, "#27392a");
+            gradient.addColorStop(.37, "#4e6345");
+            gradient.addColorStop(1, "#15261e");
+            ellipse(length / 2 + 15, 96, length / 2 + 44, 19, "#3c251935");
+            roundedRect(0, 0, length, 100, 46, gradient);
+            const fleck = random(297);
+            for (let index = 0; index < length / 2; index++) {
+                const offset = 38 + fleck() * (length - 39);
+                ellipse(offset, 12 + fleck() * 75, 2 + fleck() * 5, .55, "#c0c7a028", .05);
+            }
+            drawSlice(length - 4, 50, chosen, 0, .93);
+            context.restore();
+        }
+
+        function drawSlice(x, y, chosen, turn, scale = 1) {
+            context.save();
+            context.translate(x, y);
+            context.rotate(turn);
+            context.scale(scale, scale);
+            ellipse(3, 9, 48, 39, "#48372731");
+            ellipse(0, 7, 46, 40, "#182b22");
+            ellipse(0, 0, 47, 40, "#2c4534");
+            ellipse(0, 0, 39, 33, "#f6ecd1");
+            const grain = random(692);
+            for (let index = 0; index < 100; index++) {
+                const angle = grain() * Math.PI * 2;
+                const distance = Math.sqrt(grain());
+                ellipse(Math.cos(angle) * distance * 34, Math.sin(angle) * distance * 28,
+                    2 + grain() * 2, 1, index % 3 ? "#fff8e4" : "#d9c9a7", angle);
+            }
+            chosen.forEach((filling, index) => {
+                const angle = index * Math.PI * 2 / chosen.length - Math.PI / 2;
+                const fillingX = Math.cos(angle) * 13;
+                const fillingY = Math.sin(angle) * 12;
+                ellipse(fillingX, fillingY, 9, 8, filling.color, angle);
+                ellipse(fillingX - 2, fillingY - 2, 5, 3, filling.light, angle);
+            });
+            context.restore();
+        }
+
+        function drawPlate(chosen) {
+            ellipse(352, 228, 271, 145, "#573d232c");
+            ellipse(350, 211, 271, 145, "#a8593f");
+            ellipse(350, 199, 271, 143, "#c57857");
+            ellipse(350, 200, 248, 124, "#dc9072");
+            ellipse(350, 200, 230, 112, "#e8a389");
+
+            for (let index = 0; index < totalPieces; index++) {
+                const x = 195 + (index % 4) * 102;
+                const y = index < 4 ? 158 : 237;
+                drawSlice(x, y, chosen, (index % 3 - 1) * .16, .96);
+            }
+
+        }
+
+        function drawCuttingBoard(chosen) {
+            roundedRect(75, 63, 550, 286, 22, "#54371d40");
+            roundedRect(75, 52, 550, 289, 22, "#a2673f");
+            roundedRect(76, 51, 548, 275, 22, "#cf9461");
+            roundedRect(90, 65, 520, 248, 15, "#e0ac76");
+            const grain = random(365);
+            for (let index = 0; index < 75; index++) {
+                const x = 100 + grain() * 430;
+                roundedRect(x, 68 + grain() * 237, 14 + grain() * 48, .9, .45, "#90562e25");
+            }
+            drawRoll(roll.x, roll.y, roll.length, chosen);
+            for (let index = 0; index < cuts; index++) {
+                const x = guideX(index);
+                roundedRect(x - 3, roll.y + 1, 6, 98, 3, "#112419");
+                roundedRect(x + 2, roll.y + 5, 2, 90, 1, "#9eac7a85");
+            }
+
+            const x = guideX();
+            context.save();
+            context.setLineDash([7, 6]);
+            context.beginPath();
+            context.moveTo(x, 124);
+            context.lineTo(x, 260);
+            context.lineWidth = 6;
+            context.strokeStyle = "#4d3929";
+            context.stroke();
+            context.lineWidth = 3;
+            context.strokeStyle = "#fff6bc";
+            context.stroke();
+            context.restore();
+        }
+
+        function drawFood(chosen) {
+            if (!context) return;
+            context.clearRect(0, 0, canvas.width, canvas.height);
+            if (stage === "slice") {
+                if (cuts === totalCuts) {
+                    drawPlate(chosen);
+                } else {
+                    drawCuttingBoard(chosen);
+                }
+                return;
+            }
+            if (matDrag?.distance > 0) {
+                drawMatFold(chosen, matDrag.distance);
+                return;
+            }
+            drawMat();
+            drawSheet(chosen);
+        }
+
+        render();
+    </script>
+</body>
+</html>
