@@ -33,6 +33,7 @@ a:visited {
     display: flex;
     gap: 20px;
     flex-wrap: wrap;
+    position: static; left: 20px;
 }
 
 .bold {
